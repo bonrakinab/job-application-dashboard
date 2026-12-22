@@ -101,10 +101,11 @@ export function rankRecommendedJobs(jobs: JobWithMatch[], profile: CandidateProf
       reposted: duplicateMeta?.reposted ?? false,
     };
   })
-    .filter((item) => item.family !== 'Other'
-      && item.match.blockers.length === 0
+    .filter((item) => item.match.blockers.length === 0
       && !['closed','likely_closed'].includes(item.job.validityStatus ?? 'unknown')
-      && (item.highlySuitable || item.match.recommendation === 'reasonable'))
+      && (isClaudeVerdict(item.match)
+        ? item.match.recommendation !== 'skip'
+        : item.family !== 'Other' && (item.highlySuitable || item.match.recommendation === 'reasonable')))
     // Claude-verified jobs (the primary alert source) come first.
     .sort((a, b) => Number(isClaudeVerdict(b.match)) - Number(isClaudeVerdict(a.match)) || b.priority - a.priority || b.match.overall - a.match.overall);
 }

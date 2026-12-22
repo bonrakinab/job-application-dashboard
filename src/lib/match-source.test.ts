@@ -21,3 +21,17 @@ test('a Claude verdict never needs re-scoring, even for another profile', () => 
   assert.equal(jobMatchNeedsRefresh(claude, 'part-time'), false);
   assert.equal(jobMatchNeedsRefresh({ model: 'stale:profile-saved', profileId: 'default' } as any, 'default'), true);
 });
+
+test('Claude-verified jobs rank first and are not dropped by rough-score thresholds', async () => {
+  const { rankRecommendedJobs } = await import('./recommendations');
+  const profile = { name: 'A', targetTitles: ['Software Engineer'], preferredLocations: ['Ontario'], skills: ['Python'] } as any;
+  const base = { source: 'test', sourceKey: 't', url: 'https://x', location: 'Toronto, ON', description: 'Python role', validityStatus: 'active' };
+  const m = (overall: number, model: string, recommendation: string) => ({ overall, skills: overall, experience: overall, education: overall, domain: overall, location: overall, recommendation, blockers: [], strengths: [], gaps: [], mustHave: [], preferred: [], matchedSkills: [], missingSkills: [], explanation: 'x', model });
+  const jobs = [
+    { ...base, id: 'rough', externalId: 'r', title: 'Software Engineer', company: 'A', match: m(90, 'deterministic-edge-v3', 'exceptional') },
+    { ...base, id: 'claude', externalId: 'c', title: 'Medical Records Clerk', company: 'B', match: m(72, 'claude-job-alert-v1', 'reasonable') },
+    { ...base, id: 'claude-skip', externalId: 's', title: 'Ward Clerk', company: 'C', match: m(40, 'claude-job-alert-v1', 'skip') },
+  ] as any;
+  const ranked = rankRecommendedJobs(jobs, profile).map((item) => item.job.id);
+  assert.deepEqual(ranked, ['claude', 'rough']);
+});

@@ -616,3 +616,12 @@ summary:focus-visible {
 .score-source.claude{color:var(--accent);border-color:#526d2c;background:#18220e}
 .score-source.rough{color:var(--muted)}
 h2 .score-badge{margin-left:6px;font-size:16px}
+
+/* Navigation: clear current page, secondary job links pushed right */
+.nav a.active,.mobile-nav a.active{background:#151c27;color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.subnav{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.subnav-extra{margin-left:auto;display:flex;gap:6px;opacity:.8}
+.side-foot a{color:var(--text);text-decoration:underline}
+.empty-note{padding:16px 2px;line-height:1.55}
+@media(max-width:700px){.subnav-extra{margin-left:0}}
+.subnav a[aria-current="page"]{background:#18220e;color:var(--accent);border-color:#526d2c}

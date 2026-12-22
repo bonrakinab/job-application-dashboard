@@ -1,56 +1,63 @@
 import { ScoreBadge } from '@/components/ScoreBadge';
-import { DiscoverButton } from '@/components/DiscoverButton';
 import { applicationLabel } from '@/lib/application-state';
 import { isMainCareerJob } from '@/lib/part-time-jobs';
+import { isClaudeVerdict } from '@/lib/match-source';
 import { rankRecommendedJobs } from '@/lib/recommendations';
-import { getCandidateProfile, getDashboardStats, isLiveMode, listJobs } from '@/lib/store';
+import { getCandidateProfile, getDashboardStats, isLiveMode, listJobsWithClaudeVerified } from '@/lib/store';
+import type { JobWithMatch } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
+function postedLabel(job: JobWithMatch) {
+  if (!job.postedAt) return 'Posting date not verified';
+  const date = new Date(job.postedAt);
+  return Number.isNaN(date.getTime()) ? 'Posting date not verified' : `Posted ${date.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'America/Toronto' })}`;
+}
+
+function JobRow({ job, family }: { job: JobWithMatch; family?: string }) {
+  return <a className="compact-job" href={`/jobs/${job.id}`}>
+    <div><b>{job.title}</b><span>{job.company} · {job.location || 'Location not listed'}</span><span>{postedLabel(job)} · <b>{applicationLabel(job.application)}</b></span></div>
+    <div className="compact-score"><ScoreBadge match={job.match} compact />{family ? <span>{family}</span> : null}</div>
+  </a>;
+}
+
 export default async function DashboardPage() {
-  const [allJobs, profile] = await Promise.all([listJobs(1000), getCandidateProfile()]);
+  const [allJobs, profile] = await Promise.all([listJobsWithClaudeVerified(1000), getCandidateProfile()]);
   const jobs = allJobs.filter(isMainCareerJob);
   const stats = await getDashboardStats(jobs);
-  const recommended = rankRecommendedJobs(jobs, profile).slice(0, 5);
+  const ranked = rankRecommendedJobs(jobs, profile);
+  const claude = ranked.filter((item) => isClaudeVerdict(item.match)).slice(0, 8);
+  const others = ranked.filter((item) => !isClaudeVerdict(item.match)).slice(0, 5);
 
   return <>
     <div className="topbar simple-topbar">
       <div>
         <h1 className="title">Your job search</h1>
-        <div className="sub">Review the best jobs, prepare your documents, and keep applications up to date.</div>
+        <div className="sub">Jobs your Claude alert verified come first. Everything else has a rough score you can check.</div>
       </div>
-      <div className="row"><a className="btn primary" href="/recommended">Review best matches</a><DiscoverButton /></div>
+      <a className="btn primary" href="/recommended">See all matches</a>
     </div>
 
-    {!isLiveMode() ? <div className="notice">Demo mode is active because Supabase is not configured. Data will not persist until the production connection is available.</div> : null}
+    {!isLiveMode() ? <div className="notice">Demo mode: Supabase isn’t configured, so nothing is saved.</div> : null}
 
     <div className="summary-strip">
-      <div className="summary-item"><b>{stats.recommended}</b><span>Jobs worth reviewing</span></div>
+      <div className="summary-item"><b>{claude.length}</b><span>Verified by Claude</span></div>
       <div className="summary-item"><b>{stats.applied}</b><span>Applications sent</span></div>
       <div className="summary-item"><b>{stats.interviews}</b><span>Interviews</span></div>
     </div>
 
-    <div className="section-head"><h2>Next steps</h2></div>
-    <div className="quick-grid">
-      <a className="card quick-card" href="/recommended">
-        <div className="quick-number">1</div><div><h3>Review jobs</h3><p className="small muted">Start with roles that best match your profile.</p></div><span>View jobs →</span>
-      </a>
-      <a className="card quick-card" href="/applications">
-        <div className="quick-number">2</div><div><h3>Update applications</h3><p className="small muted">Record applications, interviews, and decisions.</p></div><span>Open tracker →</span>
-      </a>
-      <a className="card quick-card" href="/settings">
-        <div className="quick-number">3</div><div><h3>Keep your profile current</h3><p className="small muted">Your profile is used to tailor every résumé and cover letter.</p></div><span>Edit profile →</span>
-      </a>
-    </div>
-
-    <div className="section-head"><h2>Top matches right now</h2><a className="small muted" href="/recommended">See all recommended →</a></div>
+    <div className="section-head"><h2>Verified by Claude</h2><a className="small muted" href="/recommended?claude=1">See all →</a></div>
     <div className="card compact-list">
-      {recommended.length ? recommended.map((item) => <a className="compact-job" href={`/jobs/${item.job.id}`} key={item.job.id}>
-        <div><b>{item.job.title}</b><span>{item.job.company} · {item.job.location || 'Location not listed'}</span><span><b>{applicationLabel(item.job.application)}</b></span></div>
-        <div className="compact-score"><ScoreBadge match={item.match} compact /><span>{item.family}</span></div>
-      </a>) : <div className="small muted">No recommended listings currently clear the ranking and eligibility thresholds.</div>}
+      {claude.length
+        ? claude.map((item) => <JobRow job={item.job} family={item.family} key={item.job.id} />)
+        : <div className="small muted empty-note">Your Claude task “Ontario Professional Job Alerts” runs at 6:15 AM and 6:15 PM. Jobs it verifies will appear here after its next run.</div>}
     </div>
 
-    <div className="overview-footer-links"><a href="/jobs">Browse all {jobs.length} jobs →</a></div>
+    <div className="section-head"><h2>Other matches <span className="small muted">(rough scores)</span></h2><a className="small muted" href="/recommended">See all →</a></div>
+    <div className="card compact-list">
+      {others.length
+        ? others.map((item) => <JobRow job={item.job} family={item.family} key={item.job.id} />)
+        : <div className="small muted empty-note">No other listings clear the eligibility checks right now.</div>}
+    </div>
   </>;
 }

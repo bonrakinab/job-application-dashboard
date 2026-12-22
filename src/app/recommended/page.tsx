@@ -4,32 +4,36 @@ import { JobsNav } from '@/components/JobsNav';
 import { isMainCareerJob } from '@/lib/part-time-jobs';
 import { rankRecommendedJobs } from '@/lib/recommendations';
 import { filterJobsForSearchProfile, profileForSearch } from '@/lib/search-profiles';
-import { getCandidateProfile, listJobs, listSearchProfiles } from '@/lib/store';
+import { getCandidateProfile, listJobsWithClaudeVerified, listSearchProfiles } from '@/lib/store';
+import { isClaudeVerdict } from '@/lib/match-source';
 
 export const dynamic = 'force-dynamic';
 
-export default async function RecommendedJobsPage({ searchParams }: { searchParams: Promise<{ profile?: string }> }) {
+export default async function RecommendedJobsPage({ searchParams }: { searchParams: Promise<{ profile?: string; claude?: string }> }) {
   const params = await searchParams;
-  const [allJobs, profile, searchProfiles] = await Promise.all([listJobs(700), getCandidateProfile(), listSearchProfiles()]);
+  const claudeOnly = params.claude === '1';
+  const [allJobs, profile, searchProfiles] = await Promise.all([listJobsWithClaudeVerified(700), getCandidateProfile(), listSearchProfiles()]);
   const jobs = allJobs.filter(isMainCareerJob);
   const selectedProfile = params.profile ? searchProfiles.find((item) => item.id === params.profile && item.enabled) : undefined;
   const effectiveProfile = profileForSearch(profile, selectedProfile);
   const searchJobs = filterJobsForSearchProfile(jobs, selectedProfile);
   const recommendations = rankRecommendedJobs(searchJobs, effectiveProfile)
-    .filter((item) => !selectedProfile || item.match.overall >= selectedProfile.minMatch);
+    .filter((item) => !selectedProfile || item.match.overall >= selectedProfile.minMatch)
+    .filter((item) => !claudeOnly || isClaudeVerdict(item.match));
 
   return <>
     <div className="topbar simple-topbar">
       <div>
-        <h1 className="title">Best matches</h1>
-        <div className="sub">Jobs ranked against your profile, with the strongest matches first.</div>
+        <h1 className="title">{claudeOnly ? 'Verified by Claude' : 'Best matches'}</h1>
+        <div className="sub">{claudeOnly ? 'Jobs your Claude alert task checked on the employer’s own page and scored against your profile.' : 'Claude-verified jobs first, then other matches ranked by a rough rule-based score.'}</div>
       </div>
-      <a className="btn ghost" href="/jobs">All jobs →</a>
     </div>
 
     <JobsNav />
 
     {selectedProfile ? <div className="active-search-banner"><div><b>{selectedProfile.name}</b><span>{selectedProfile.description}</span></div><a href="/recommended">Clear filter</a></div> : null}
+
+    {claudeOnly && !recommendations.length ? <div className="card small muted">No Claude-verified jobs yet. Your Claude task runs at 6:15 AM and 6:15 PM and adds the jobs it verifies here.</div> : null}
 
     <RecommendedJobsClient items={recommendations} searchProfiles={searchProfiles} selectedProfileId={selectedProfile?.id} />
 

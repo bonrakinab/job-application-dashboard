@@ -248,6 +248,21 @@ export async function listJobs(limit = 100): Promise<JobWithMatch[]> {
   return [...new Map(rows.map((row) => [row.id, row])).values()].map(rowToJob);
 }
 
+// Jobs scored by the Claude job-alert task (primary source). Fetched directly so they are never
+// pushed out by the much larger stream of newly discovered rough-scored jobs.
+export async function listClaudeVerifiedJobs(limit = 200): Promise<JobWithMatch[]> {
+  if (!supabaseConfigured) return [];
+  const size = Math.max(1, Math.min(limit, 1000));
+  const rows = await supabaseRequest<any[]>(`jobs?select=*,job_matches!inner(*),applications(*)&job_matches.model=like.claude-*&order=last_seen_at.desc.nullslast&limit=${size}`);
+  return rows.map(rowToJob);
+}
+
+/** Newest discoveries plus every recent Claude-verified job, without duplicates. */
+export async function listJobsWithClaudeVerified(limit = 1000): Promise<JobWithMatch[]> {
+  const [latest, claude] = await Promise.all([listJobs(limit), listClaudeVerifiedJobs(200).catch(() => [])]);
+  return [...new Map([...claude, ...latest].map((job) => [job.id, job])).values()];
+}
+
 export async function getJob(id: string): Promise<JobWithMatch | null> {
   if (!supabaseConfigured) return demoJobs.find((j) => j.id === id) ?? null;
   const rows = await supabaseRequest<any[]>(`jobs?id=eq.${encodeURIComponent(id)}&select=*,job_matches(*),applications(*)&limit=1`);

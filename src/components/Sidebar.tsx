@@ -1,16 +1,23 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+
 const primaryLinks = [
-  { href: '/', label: 'Home' },
-  { href: '/recommended', label: 'Jobs' },
-  { href: '/applications', label: 'Applications' },
-  { href: '/recruiters', label: 'Recruiter outreach' },
-  { href: '/ats-analyzer', label: 'ATS Analyzer' },
-  { href: '/settings', label: 'Profile & settings' },
-  { href: '/workspace', label: 'More' },
+  { href: '/', label: 'Home', match: (p: string) => p === '/' },
+  { href: '/recommended', label: 'Jobs', match: (p: string) => ['/recommended', '/jobs', '/fresh-openings', '/customer-service', '/part-time-jobs', '/target-jobs'].some((base) => p === base || p.startsWith(`${base}/`)) },
+  { href: '/applications', label: 'Applications', match: (p: string) => p.startsWith('/applications') },
+  { href: '/recruiters', label: 'Recruiters', match: (p: string) => p.startsWith('/recruiters') },
+  { href: '/ats-analyzer', label: 'ATS analyzer', match: (p: string) => p.startsWith('/ats-analyzer') },
+  { href: '/settings', label: 'Profile & settings', match: (p: string) => p.startsWith('/settings') },
 ];
 
 function NavigationLinks({ className }: { className: string }) {
+  const pathname = usePathname() || '/';
   return <nav className={className} aria-label="Primary navigation">
-    {primaryLinks.map((link) => <a href={link.href} key={link.href}>{link.label}</a>)}
+    {primaryLinks.map((link) => {
+      const active = link.match(pathname);
+      return <a href={link.href} key={link.href} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}>{link.label}</a>;
+    })}
   </nav>;
 }
 
@@ -19,7 +26,7 @@ export function Sidebar() {
     <aside className="sidebar">
       <a className="brand" href="/" aria-label="Job dashboard">JOB <span>DASHBOARD</span></a>
       <NavigationLinks className="nav" />
-      <div className="side-foot">Find jobs, prepare documents, and track applications.</div>
+      <div className="side-foot"><a href="/workspace">More tools →</a><br />Alerts come from your Claude task at 6:15 AM / PM.</div>
     </aside>
 
     <header className="mobile-header">
@@ -31,7 +38,7 @@ export function Sidebar() {
         </summary>
         <div className="mobile-menu-panel">
           <NavigationLinks className="mobile-nav" />
-          <div className="mobile-menu-note">Everything needed for your job search, in one place.</div>
+          <a className="mobile-menu-note" href="/workspace">More tools →</a>
         </div>
       </details>
     </header>
