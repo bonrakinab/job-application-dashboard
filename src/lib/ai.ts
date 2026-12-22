@@ -37,22 +37,29 @@ export function aiStatus(env: NodeJS.ProcessEnv = process.env) {
   };
 }
 
+// Job match scoring. Background and "refresh" scoring is rule-based ("rough") and free; the
+// authoritative verdict comes from the Claude scheduled task and is never re-scored here.
+// The ATS analyzer passes selectedModel to get an AI review with the model the user picked.
 export async function analyzeJobWithAI(job: Job, profile: CandidateProfile, selectedModel?: AtsLlmModelId): Promise<MatchScore> {
   const safeProfile = employerFacingCandidateProfile(profile);
   if (selectedModel) {
     const match = await analyzeJobWithGemini(job, safeProfile, selectedModel, true);
     return { ...match, startupFit: calculateStartupFit(job, safeProfile) };
   }
-  const provider = selectedAIProvider();
-  if (!aiProviderConfigured()) {
-    const match = deterministicScore(job, safeProfile);
-    return { ...match, startupFit: calculateStartupFit(job, safeProfile) };
+  const match = deterministicScore(job, safeProfile);
+  return { ...match, startupFit: calculateStartupFit(job, safeProfile) };
+}
+
+// Requirement extraction for résumé tailoring only (must-have / preferred lists and evidence).
+// Callers must not use its overall score or recommendation as the job's displayed verdict.
+export async function analyzeJobRequirementsWithAI(job: Job, profile: CandidateProfile): Promise<MatchScore | undefined> {
+  if (!aiProviderConfigured()) return undefined;
+  const safeProfile = employerFacingCandidateProfile(profile);
+  try {
+    return selectedAIProvider() === 'gemini' ? await analyzeJobWithGemini(job, safeProfile) : await analyzeJobWithOpenAI(job, safeProfile);
+  } catch {
+    return undefined;
   }
-  const match = provider === 'gemini'
-    ? analyzeJobWithGemini(job, safeProfile)
-    : analyzeJobWithOpenAI(job, safeProfile);
-  const resolved = await match;
-  return { ...resolved, startupFit: calculateStartupFit(job, safeProfile) };
 }
 
 export function deterministicApplicationPack(job: Job, profile: CandidateProfile, match?: MatchScore): ApplicationPack {

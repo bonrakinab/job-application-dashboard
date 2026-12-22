@@ -1,5 +1,6 @@
 'use client';
 
+import { ScoreBadge } from '@/components/ScoreBadge';
 import { useMemo, useState } from 'react';
 import type { TargetCompanyOpportunity } from '@/lib/target-company-jobs';
 import { StatusPill } from './StatusPill';
@@ -160,7 +161,7 @@ export function TargetCompanyJobsClient({
           </div>
         </div>
         <div className="simple-job-score">
-          <b>{item.match.overall}</b>
+          <ScoreBadge match={item.match} compact />
           <span>match</span>
         </div>
         <div className="row recommendation-actions">

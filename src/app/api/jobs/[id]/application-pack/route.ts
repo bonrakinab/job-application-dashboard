@@ -1,4 +1,5 @@
-import { analyzeJobWithAI, createApplicationPack, deterministicApplicationPack, researchCompanyAndHiringTeam } from '@/lib/ai';
+import { isClaudeVerdict } from '@/lib/match-source';
+import { analyzeJobRequirementsWithAI, analyzeJobWithAI, createApplicationPack, deterministicApplicationPack, researchCompanyAndHiringTeam } from '@/lib/ai';
 import { applicationPackEligibility } from '@/lib/application-pack-eligibility';
 import { withPersistentApplicationSkills } from '@/lib/application-skill-policy';
 import { getCandidateProfileStateOptional } from '@/lib/application-pack-state';
@@ -41,7 +42,7 @@ function needsDetailedRequirementAnalysis(match: MatchScore | undefined, descrip
   const noRequirements = !(match.mustHave?.length || match.preferred?.length || match.missingSkills?.length);
   return model.startsWith('stale:')
     || Boolean(profileId && (match.profileId ?? DEFAULT_PROFILE_ID) !== profileId)
-    || (description.trim().length >= 300 && (model.startsWith('deterministic') || noRequirements));
+    || (description.trim().length >= 300 && noRequirements);
 }
 
 async function safeLogActivity(event: string, jobId: string | undefined, payload: unknown) {
@@ -116,12 +117,19 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     let match = job.match;
     if (needsDetailedRequirementAnalysis(match, job.description, profileId)) {
       const requiresProfileRefresh = !match || match.model?.startsWith('stale:') === true || (match.profileId ?? DEFAULT_PROFILE_ID) !== profileId;
-      const refreshed = await analyzeJobWithAI(job, employerProfile);
-      const isDetailedModel = Boolean(refreshed.model && !refreshed.model.startsWith('deterministic'));
-      if (isDetailedModel || requiresProfileRefresh) {
-        match = refreshed;
-        await saveMatch(id, refreshed, profileId);
-      }
+      // The displayed verdict stays as it is: a Claude verdict is locked, other jobs keep a rough
+      // rule-based score. The AI pass only supplies requirement lists for tailoring.
+      const base = match && !requiresProfileRefresh ? match : await analyzeJobWithAI(job, employerProfile);
+      const detailed = await analyzeJobRequirementsWithAI(job, employerProfile);
+      const keepBase = <T,>(own: T[] | undefined, ai: T[] | undefined) => (own?.length ? own : ai ?? own ?? []);
+      match = detailed ? {
+        ...base,
+        mustHave: keepBase(base.mustHave, detailed.mustHave),
+        preferred: keepBase(base.preferred, detailed.preferred),
+        missingSkills: keepBase(base.missingSkills, detailed.missingSkills),
+        matchedSkills: keepBase(base.matchedSkills, detailed.matchedSkills),
+      } : base;
+      if (match && !isClaudeVerdict(base)) await saveMatch(id, match, profileId);
     }
     await safeRecordStep(runId, 'requirement_analysis', {
       mustHave: match?.mustHave?.length ?? 0,

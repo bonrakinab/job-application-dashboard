@@ -1,3 +1,4 @@
+import { ScoreBadge } from '@/components/ScoreBadge';
 import { DiscoverButton } from '@/components/DiscoverButton';
 import { applicationLabel } from '@/lib/application-state';
 import { isMainCareerJob } from '@/lib/part-time-jobs';
@@ -46,7 +47,7 @@ export default async function DashboardPage() {
     <div className="card compact-list">
       {recommended.length ? recommended.map((item) => <a className="compact-job" href={`/jobs/${item.job.id}`} key={item.job.id}>
         <div><b>{item.job.title}</b><span>{item.job.company} · {item.job.location || 'Location not listed'}</span><span><b>{applicationLabel(item.job.application)}</b></span></div>
-        <div className="compact-score"><b>{item.match.overall}</b><span>{item.family}</span></div>
+        <div className="compact-score"><ScoreBadge match={item.match} compact /><span>{item.family}</span></div>
       </a>) : <div className="small muted">No recommended listings currently clear the ranking and eligibility thresholds.</div>}
     </div>
 

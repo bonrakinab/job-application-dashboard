@@ -1,3 +1,4 @@
+import { isClaudeVerdict } from './match-source';
 import type { CandidateProfile, Job, JobWithMatch, MatchScore } from './types';
 import { deterministicScore, titleMatchesTarget } from './scoring';
 import { collapseDuplicateJobs } from './job-duplicates';
@@ -94,7 +95,8 @@ export function rankRecommendedJobs(jobs: JobWithMatch[], profile: CandidateProf
       stage,
       family,
       highlySuitable,
-      reasons: recommendationReasons(job, profile, match, stage, family),
+      // Claude verdicts carry Claude's own reasoning; its sub-scores are not a real breakdown.
+      reasons: isClaudeVerdict(match) ? [match.explanation, ...match.strengths].filter(Boolean).slice(0, 3) : recommendationReasons(job, profile, match, stage, family),
       duplicateCount: duplicateMeta?.duplicateCount ?? 0,
       reposted: duplicateMeta?.reposted ?? false,
     };
@@ -103,5 +105,6 @@ export function rankRecommendedJobs(jobs: JobWithMatch[], profile: CandidateProf
       && item.match.blockers.length === 0
       && !['closed','likely_closed'].includes(item.job.validityStatus ?? 'unknown')
       && (item.highlySuitable || item.match.recommendation === 'reasonable'))
-    .sort((a, b) => b.priority - a.priority || b.match.overall - a.match.overall);
+    // Claude-verified jobs (the primary alert source) come first.
+    .sort((a, b) => Number(isClaudeVerdict(b.match)) - Number(isClaudeVerdict(a.match)) || b.priority - a.priority || b.match.overall - a.match.overall);
 }

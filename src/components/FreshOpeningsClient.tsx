@@ -1,5 +1,6 @@
 'use client';
 
+import { ScoreBadge } from '@/components/ScoreBadge';
 import { useEffect, useMemo, useState } from 'react';
 import type { JobValidityStatus, JobWithMatch } from '@/lib/types';
 import { applicationLabel } from '@/lib/application-state';
@@ -168,7 +169,7 @@ export function FreshOpeningsClient({ jobs }: { jobs: JobWithMatch[] }) {
             <td>{labels.length ? <div className="tag-list">{labels.map((label) => <span className="tag" key={label}>{label}</span>)}</div> : <span className="muted">—</span>}</td>
             <td>{job.location || '—'}</td>
             <td><span className="pill">{validityLabel(job.validityStatus)}</span></td>
-            <td><span className="score">{job.match?.overall ?? '—'}</span>{job.match ? <span className="muted">/100</span> : null}</td>
+            <td><ScoreBadge match={job.match} /></td>
             <td>{job.match ? <StatusPill value={job.match.recommendation} /> : <span className="pill">unanalyzed</span>}</td>
             <td><a className="btn ghost" href={`/jobs/${job.id}`}>Review →</a></td>
           </tr>;

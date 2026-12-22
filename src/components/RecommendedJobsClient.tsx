@@ -1,5 +1,6 @@
 'use client';
 
+import { ScoreBadge } from '@/components/ScoreBadge';
 import { useMemo, useState } from 'react';
 import type { JobValidityStatus, SearchProfile } from '@/lib/types';
 import type { RecommendedOpportunity } from '@/lib/recommendations';
@@ -134,7 +135,7 @@ export function RecommendedJobsClient({
             {item.reasons[0] ? <p className="small muted">{item.reasons[0]}</p> : null}
           </div>
           <div className="simple-job-score">
-            <b>{item.match.overall}</b>
+            <ScoreBadge match={item.match} compact />
             <span>match</span>
           </div>
           <div className="row recommendation-actions">

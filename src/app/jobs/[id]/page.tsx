@@ -1,3 +1,5 @@
+import { ScoreBadge } from '@/components/ScoreBadge';
+import { matchSourceHint } from '@/lib/match-source';
 import { InterviewPrepCard } from '@/components/InterviewPrepCard';
 import { OutreachDraftCard } from '@/components/OutreachDraftCard';
 import { JobActions } from '@/components/JobActions';
@@ -101,7 +103,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <div className="job-fit-heading">
             <div>
               <div className="kicker">Should I apply?</div>
-              <h2>{match ? `${match.overall}/100 job match` : 'Analysis needed'}</h2>
+              <h2>{match ? <>Job match <ScoreBadge match={match} /></> : 'Not scored yet'}</h2>
+              {match ? <p className="small muted">{matchSourceHint(match)}</p> : null}
               <p className="small muted job-fit-copy">
                 {match?.explanation || 'Run the job analysis to compare this role with your verified profile.'}
               </p>

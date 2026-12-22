@@ -1,3 +1,4 @@
+import { isClaudeVerdict } from '@/lib/match-source';
 import { analyzeJobWithAI } from '@/lib/ai';
 import { getCandidateProfileOptional, getJob, saveMatch } from '@/lib/store';
 import { PART_TIME_PROFILE_ID, profileIdForJob } from '@/lib/part-time-jobs';
@@ -17,6 +18,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     code: 'CANDIDATE_PROFILE_REQUIRED',
     manageUrl: profileId === PART_TIME_PROFILE_ID ? '/part-time-jobs/profile' : '/settings',
   }, { status: 409 });
+  if (isClaudeVerdict(job.match)) return Response.json({ ...job.match, profileId, locked: true, note: 'This job has a Claude verdict, which is kept as-is.' });
   const match = await analyzeJobWithAI(job, profile);
   await saveMatch(id, match, profileId);
   return Response.json({ ...match, profileId });

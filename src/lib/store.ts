@@ -1,4 +1,5 @@
 import { customerServiceQuery, isOntarioCustomerServiceJob } from './customer-service-jobs';
+import { isClaudeVerdict } from './match-source';
 import type { AnswerBankEntry, ApplicationPack, ApplicationRecord, ApplicationStatus, CandidateProfile, CandidateProfileId, CompanyIntelligence, CompanyWatch, DashboardStats, Job, JobValidityVerification, JobWithMatch, MatchScore, SearchProfile, WebhookIntegration } from './types';
 import { demoJobs, demoProfile } from './demo';
 import { jsonEnv } from './utils';
@@ -154,6 +155,7 @@ export async function saveCandidateProfile(profile: CandidateProfile, profileId:
 }
 
 export function jobMatchNeedsRefresh(match: MatchScore | undefined, profileId?: CandidateProfileId) {
+  if (isClaudeVerdict(match)) return false;
   return !match || match.model?.startsWith('stale:') === true || Boolean(profileId && (match.profileId ?? DEFAULT_PROFILE_ID) !== profileId);
 }
 
