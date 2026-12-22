@@ -19,7 +19,9 @@ export function messagePlan(c:MessageContact|undefined,domain:string){
 }
 export function recommendedMessageChannel(c:MessageContact){return messagePlan(c,recommendedMessageDomain(c)).routing?'Referral request':'Cold email';}
 function firstName(name:string){return name.replace(/^(?:Dr\.?|Mr\.?|Ms\.?|Mrs\.?)\s+/i,'').split(/[\s,]+/)[0]||'[First name]';}
-function connectionNote(name:string,domain:string,focus:string|undefined,routing:boolean,warm:boolean){
+// Regenerate rotates wording only. Every variant uses the same facts, so no new claims are introduced.
+const pick=<T,>(options:T[],variant=0)=>options[((variant%options.length)+options.length)%options.length];
+function connectionNote(name:string,domain:string,focus:string|undefined,routing:boolean,warm:boolean,variant=0){
  const f=outreachFocus[domain];
  const target=domain==='ERP & Business Systems'?'ERP support':domain==='Technology (general)'||domain==='General Staffing'?'IT':f.short;
  const options=warm?[
@@ -27,13 +29,17 @@ function connectionNote(name:string,domain:string,focus:string|undefined,routing
  ]:[
   focus?`Hi ${name}, I noticed your work in ${focus}. I’m seeking permanent ${target} roles in Ontario. Could we connect${routing?'? I’d appreciate a relevant referral.':'?'}`:'',
   `Hi ${name}, I’m an MSc CS graduate seeking permanent ${target} roles in Ontario. Could we connect? I’d appreciate guidance on the right recruitment contact.`,
+  `Hi ${name}, I recently completed an MSc in Computer Science and I’m looking for permanent ${target} roles in Ontario. Would you be open to connecting?`,
  ];
- return options.find(v=>v&&[...v].length<=200)||`Hi ${name.slice(0,35)}, I’m seeking permanent early-career IT roles in Ontario. Could we connect? I’d appreciate guidance on the right recruitment contact.`;
+ const fitting=options.filter(v=>v&&[...v].length<=200);
+ return (fitting.length?pick(fitting,variant):undefined)||`Hi ${name.slice(0,35)}, I’m seeking permanent early-career IT roles in Ontario. Could we connect? I’d appreciate guidance on the right recruitment contact.`;
 }
-export function buildRecruiterMessage(domain:string,channel:string,c?:MessageContact,track?:MessageTrack){
+export function buildRecruiterMessage(domain:string,channel:string,c?:MessageContact,track?:MessageTrack,variant=0){
  const selected=outreachFocus[domain]?domain:'ERP & Business Systems';const f=outreachFocus[selected];
  const name=c?firstName(c.name):'[First name]';const company=c?.company||'[Agency]';const plan=messagePlan(c,selected);const p=plan.profile;
- const request=plan.supplier?`Could you direct me to the candidate-facing recruiter at ${company} who handles enquiries in this area?`:(plan.routing||channel==='Referral request')?`If ${company} handles these searches, could you suggest the appropriate recruiter or pass along my details?`:`Are you handling suitable openings at ${company}? I’d welcome the chance to share my resume for consideration.`;
+ const request=plan.supplier?pick([`Could you direct me to the candidate-facing recruiter at ${company} who handles enquiries in this area?`,`Who at ${company} works with candidates in this area? I’d appreciate a pointer to the right person.`],variant):(plan.routing||channel==='Referral request')?pick([`If ${company} handles these searches, could you suggest the appropriate recruiter or pass along my details?`,`If these searches sit with a colleague at ${company}, I’d be grateful for an introduction or the right contact.`],variant):pick([`Are you handling suitable openings at ${company}? I’d welcome the chance to share my resume for consideration.`,`Would you be open to reviewing my resume for any suitable openings at ${company}?`,`If you’re recruiting for roles like these at ${company}, I’d be glad to send my resume.`],variant);
+ const thanks=pick(['Thank you for your time,','Thanks very much,','Best regards,'],variant);
+ const seeking=(role:string)=>pick([`I’m looking for permanent, full-time ${role} roles in Ontario`,`I’m currently seeking a permanent, full-time ${role} position in Ontario`],variant);
  const alternateFocus:Record<string,string>={'ERP & Business Systems':'enterprise applications','Software Engineering':'software development','AI & Data':'data','Cloud & DevOps':'cloud and DevOps','Cybersecurity':'cybersecurity','Administrative':'administrative support','Technology (general)':'technology','IT Support':'IT support','General Staffing':'staffing'};
  const alternate=!!c&&selected!==recommendedMessageDomain(c)&&!!plan.evidence;
  const selectedHook=alternate?plan.evidence?.basis==='Attributed hiring activity'?`I came across recruitment activity you shared involving ${alternateFocus[selected]||f.short}.`:`Your individual profile includes recruitment work involving ${alternateFocus[selected]||f.short}.`:p?.hook;
@@ -41,19 +47,19 @@ export function buildRecruiterMessage(domain:string,channel:string,c?:MessageCon
  const note=c&&selected===recommendedMessageDomain(c)?p?.constraint||'':'';
  const experience=c&&selected===recommendedMessageDomain(c)&&p?.candidateEvidence?p.candidateEvidence:f.evidence;
  const candidate=`I’m Arnob Banik, an MSc Computer Science graduate from the University of Windsor. ${experience}`;
- const subject=`Permanent ${f.short} opportunities — Arnob Banik`;
+ const subject=pick([`Permanent ${f.short} opportunities — Arnob Banik`,`${f.short} candidate in Ontario — Arnob Banik`,`MSc CS graduate seeking ${f.short} roles — Arnob Banik`],variant);
  const signature='Arnob Banik\narnob.bnk@gmail.com';
  const sourceNote=!c?'Choose a recruiter to personalize this draft.':plan.reason;
- if(channel==='LinkedIn connection')return {subject:'',body:connectionNote(name,selected,alternate?`${alternateFocus[selected]||f.short} recruitment`:p?.focus,plan.routing,!!p?.warm),note:sourceNote};
+ if(channel==='LinkedIn connection')return {subject:'',body:connectionNote(name,selected,alternate?`${alternateFocus[selected]||f.short} recruitment`:p?.focus,plan.routing,!!p?.warm,variant),note:sourceNote};
  if(channel==='Follow-up'){
   const sent=track?.activities?.some(a=>['Email','LinkedIn request','LinkedIn message'].includes(a.channel));
   if(sent||p?.warm){
    const intro=sent?`I’m following up on my earlier message about permanent ${f.role} opportunities in Ontario.`:`I wanted to follow up on our conversation about approaching staffing recruiters. I’m seeking permanent, full-time ${f.role} roles in Ontario.`;
-   return {subject:`Following up — permanent ${f.short} opportunities`,body:`Hi ${name},\n\n${intro}\n\n${experience}\n\n${request}\n\nThank you,\n${signature}`,note:sourceNote};
+   return {subject:`Following up — permanent ${f.short} opportunities`,body:`Hi ${name},\n\n${intro}\n\n${experience}\n\n${request}\n\n${thanks}\n${signature}`,note:sourceNote};
   }
-  return {subject,body:`Hi ${name},\n\n${hook}\n\n${candidate}\n\nI’m looking for permanent, full-time ${f.role} roles in Ontario. ${request}\n\nThank you,\n${signature}`,note:'No sent message is logged for this person. This is written as an introduction so it does not invent a previous exchange.'};
+  return {subject,body:`Hi ${name},\n\n${hook}\n\n${candidate}\n\n${seeking(f.role)}. ${request}\n\n${thanks}\n${signature}`,note:'No sent message is logged for this person. This is written as an introduction so it does not invent a previous exchange.'};
  }
- if(channel==='LinkedIn message')return {subject:'',body:`Hi ${name},\n\n${hook}\n\n${experience}\n\nI’m looking for permanent, full-time ${f.role} roles in Ontario.${note?' '+note:''} ${request}\n\nThank you for your time.\nArnob`,note:sourceNote};
- if(channel==='Referral request'||plan.routing)return {subject:`Recruiter referral — permanent ${f.short} roles`,body:`Hi ${name},\n\n${hook}\n\n${plan.supplier?experience:candidate}\n\nI’m seeking permanent, full-time ${f.role} roles across Ontario, including remote roles open to Ontario residents.${note?' '+note:''}\n\n${request}\n\nThank you,\n${signature}`,note:sourceNote};
- return {subject,body:`Hi ${name},\n\n${hook}\n\n${candidate}\n\nI’m looking for permanent, full-time ${f.role} roles in Ontario, including remote opportunities open to Ontario residents.${note?' '+note:''}\n\n${request}\n\nThank you for your time,\n${signature}`,note:sourceNote};
+ if(channel==='LinkedIn message')return {subject:'',body:`Hi ${name},\n\n${hook}\n\n${experience}\n\n${seeking(f.role)}.${note?' '+note:''} ${request}\n\n${thanks}\nArnob`,note:sourceNote};
+ if(channel==='Referral request'||plan.routing)return {subject:`Recruiter referral — permanent ${f.short} roles`,body:`Hi ${name},\n\n${hook}\n\n${plan.supplier?experience:candidate}\n\nI’m seeking permanent, full-time ${f.role} roles across Ontario, including remote roles open to Ontario residents.${note?' '+note:''}\n\n${request}\n\n${thanks}\n${signature}`,note:sourceNote};
+ return {subject,body:`Hi ${name},\n\n${hook}\n\n${candidate}\n\n${seeking(f.role)}, including remote opportunities open to Ontario residents.${note?' '+note:''}\n\n${request}\n\n${thanks}\n${signature}`,note:sourceNote};
 }

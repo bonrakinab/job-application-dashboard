@@ -1,4 +1,5 @@
 import { InterviewPrepCard } from '@/components/InterviewPrepCard';
+import { OutreachDraftCard } from '@/components/OutreachDraftCard';
 import { JobActions } from '@/components/JobActions';
 import { JobAnswerAssistant } from '@/components/JobAnswerAssistant';
 import { JobDescription } from '@/components/JobDescription';
@@ -227,12 +228,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             <p className="small muted">This is a transparent internal estimate with a {ats.targetScore}/100 optimization target, not a score from the employer’s proprietary ATS and not an interview guarantee.</p>
           </div>
         </details> : null}
-        {job.yc && packUsable && pack?.outreachMessage ? <div className="card document-status-card">
-          <div className="kicker">Founder outreach</div>
-          <h3>Short founder note</h3>
-          <p className="small">{pack.outreachMessage}</p>
-          <p className="small muted">Review and send manually. The dashboard never contacts a founder automatically.</p>
-        </div> : null}
+        {packUsable && pack?.outreachMessage ? <OutreachDraftCard title={job.title} company={job.company} message={pack.outreachMessage} founder={Boolean(job.yc)} /> : null}
       </aside>
     </div>
   </>;

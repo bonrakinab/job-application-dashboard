@@ -174,7 +174,6 @@ export function JobActions({
       <button className="btn" disabled={Boolean(busy)} onClick={verifyOnly}>Verify posting</button>
       <button className="btn" disabled={Boolean(busy) || !profileReady} onClick={() => action(`/api/jobs/${id}/analyze`, 'Analysis')}>Refresh job analysis</button>
       <button className="btn" disabled={Boolean(busy) || !canResearch} onClick={() => action(`/api/jobs/${id}/research`, 'Company research')}>Research company</button>
-      {usablePack ? <button className="btn" disabled={Boolean(busy)} onClick={() => action(`/api/jobs/${id}/draft-outreach`, 'Gmail outreach draft')}>Create outreach draft</button> : null}
       {!canResearch ? <span className="small muted">Company research is not connected.</span> : null}
     </div></details>
 

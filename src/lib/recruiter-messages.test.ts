@@ -67,3 +67,19 @@ test('explicit referral channel asks for an introduction even when the recipient
 test('property developers are not software developers in directory tags or default introductions',()=>{
  for(const name of ['Ben Basian','Carl Anthony']){const c=person(name);assert.ok(!(c.domains as string[]).includes('Software Engineering'));assert.equal(recommendedMessageChannel(c),'Referral request');}
 });
+test('regenerate rotates wording without changing the facts or breaking LinkedIn limits',()=>{
+ const c=data.contacts[0];
+ for(const domain of Object.keys(outreachFocus))for(const channel of messageChannels){
+  const bodies=new Set<string>();
+  for(let v=0;v<6;v++){
+   const d=buildRecruiterMessage(domain,channel,c,undefined,v);
+   bodies.add(d.body);
+   assert.ok(d.body.startsWith('Hi '),`${channel} v${v}`);
+   assert.ok(d.body.includes('permanent'),`${channel} v${v}`);
+   if(channel==='LinkedIn connection')assert.ok([...d.body].length<=200,`connection note too long v${v}`);
+   else assert.ok(d.body.includes('Arnob'),`${channel} v${v} signature`);
+   assert.ok(!/\b\d+\+? years\b/i.test(d.body),'variants must not add experience claims');
+  }
+  if(channel!=='LinkedIn connection')assert.ok(bodies.size>1,`${domain} ${channel} should offer more than one wording`);
+ }
+});

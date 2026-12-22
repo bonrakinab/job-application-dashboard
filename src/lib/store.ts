@@ -246,20 +246,6 @@ export async function listJobs(limit = 100): Promise<JobWithMatch[]> {
   return [...new Map(rows.map((row) => [row.id, row])).values()].map(rowToJob);
 }
 
-// Alert candidates: scored, non-skip, not-closed jobs posted or discovered inside the window.
-// listJobs() only returns the newest discoveries (a few hours at current volume), most of which
-// are not yet scored, so the digest previously saw almost no eligible matches.
-export async function listAlertCandidateJobs(windowHours: number, limit = 300): Promise<JobWithMatch[]> {
-  if (!supabaseConfigured) return demoJobs;
-  const since = new Date(Date.now() - windowHours * 3_600_000).toISOString();
-  const recency = encodeURIComponent(`(posted_at.gte."${since}",discovered_at.gte."${since}")`);
-  const recommendations = encodeURIComponent('(exceptional,strong,reasonable)');
-  const size = Math.max(1, Math.min(limit, 1000));
-  const path = `jobs?select=*,job_matches!inner(*),applications(*)&job_matches.recommendation=in.${recommendations}&or=${recency}&order=discovered_at.desc&limit=${size}`;
-  const rows = await supabaseRequest<any[]>(path);
-  return rows.map(rowToJob).filter((job) => !['closed', 'likely_closed'].includes(job.validityStatus ?? 'unknown'));
-}
-
 export async function getJob(id: string): Promise<JobWithMatch | null> {
   if (!supabaseConfigured) return demoJobs.find((j) => j.id === id) ?? null;
   const rows = await supabaseRequest<any[]>(`jobs?id=eq.${encodeURIComponent(id)}&select=*,job_matches(*),applications(*)&limit=1`);
