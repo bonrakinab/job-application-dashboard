@@ -284,8 +284,22 @@ export function verifyApplicationPackClaims(
     outreachMessage: verifyText(grounded.pack.outreachMessage, profile, job, match, chunks, allowedJdTerms),
   };
   const replacedFields = (Object.keys(initial) as Array<keyof typeof initial>).filter((field) => !initial[field].safe);
+  // Skills and certifications must already be in the profile. They used to be flagged for review
+  // but still printed; now anything unsupported is removed from the résumé and listed as a warning.
+  const profileEvidence = [
+    ...profile.skills, ...(profile.skillGroups ?? []).flatMap((group) => group.skills),
+    ...(profile.experience ?? []).flatMap((item) => [...item.bullets, ...(item.skills ?? [])]),
+    ...(profile.projects ?? []).flatMap((item) => [item.description, ...(item.bullets ?? []), ...(item.skills ?? [])]),
+    ...(profile.degrees ?? []).flatMap((item) => item.coursework ?? []),
+  ].join('\n');
+  const skillSupported = (claim: string) => profile.skills.some((value) => normalizeText(value) === normalizeText(claim)) || containsTerm(profileEvidence, claim);
+  const certSupported = (claim: string) => (profile.certifications ?? []).some((value) => normalizeText(value) === normalizeText(claim) || containsTerm(value, claim));
+  const removedSkills = grounded.pack.skills.filter((claim) => !skillSupported(claim));
+  const removedCerts = (grounded.pack.certifications ?? []).filter((claim) => !certSupported(claim));
   const corrected: ApplicationPack = {
     ...grounded.pack,
+    skills: grounded.pack.skills.filter(skillSupported),
+    certifications: (grounded.pack.certifications ?? []).filter(certSupported),
     resumeSummary: initial.resumeSummary.safe ? grounded.pack.resumeSummary : safeFallback.resumeSummary,
     coverLetter: initial.coverLetter.safe ? grounded.pack.coverLetter : safeFallback.coverLetter,
     outreachMessage: initial.outreachMessage.safe ? grounded.pack.outreachMessage : safeFallback.outreachMessage,
@@ -304,7 +318,10 @@ export function verifyApplicationPackClaims(
     ...verifyText(corrected.coverLetter, profile, job, match, chunks, allowedJdTerms).results,
     ...verifyText(corrected.outreachMessage, profile, job, match, chunks, allowedJdTerms).results,
   ];
-  const warnings = [...grounded.warnings, ...Object.values(initial)
+  const warnings = [
+    ...(removedSkills.length ? [`Removed skills not found in your profile: ${removedSkills.slice(0, 5).join(', ')}.`] : []),
+    ...(removedCerts.length ? [`Removed certifications not in your profile: ${removedCerts.slice(0, 3).join(', ')}.`] : []),
+    ...grounded.warnings, ...Object.values(initial)
     .flatMap((field) => field.results)
     .filter((result) => result.status === 'review')
     .map((result) => result.reason)]

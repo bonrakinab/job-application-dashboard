@@ -9,6 +9,7 @@ import {
 } from './openai';
 import { deterministicTailoringPlan, materializeApplicationPack } from './resume-tailoring';
 import { deterministicScore } from './scoring';
+import { groundJobAnalysis } from './ai-grounding';
 import { calculateStartupFit } from './startup-fit';
 import { employerFacingCandidateProfile } from './profile-curation';
 import type { AtsLlmModelId } from './ats-models';
@@ -43,7 +44,8 @@ export function aiStatus(env: NodeJS.ProcessEnv = process.env) {
 export async function analyzeJobWithAI(job: Job, profile: CandidateProfile, selectedModel?: AtsLlmModelId): Promise<MatchScore> {
   const safeProfile = employerFacingCandidateProfile(profile);
   if (selectedModel) {
-    const match = await analyzeJobWithGemini(job, safeProfile, selectedModel, true);
+    const ruleBlockers = deterministicScore(job, safeProfile).blockers;
+    const match = groundJobAnalysis(await analyzeJobWithGemini(job, safeProfile, selectedModel, true), job, safeProfile, ruleBlockers);
     return { ...match, startupFit: calculateStartupFit(job, safeProfile) };
   }
   const match = deterministicScore(job, safeProfile);
@@ -56,7 +58,8 @@ export async function analyzeJobRequirementsWithAI(job: Job, profile: CandidateP
   if (!aiProviderConfigured()) return undefined;
   const safeProfile = employerFacingCandidateProfile(profile);
   try {
-    return selectedAIProvider() === 'gemini' ? await analyzeJobWithGemini(job, safeProfile) : await analyzeJobWithOpenAI(job, safeProfile);
+    const raw = selectedAIProvider() === 'gemini' ? await analyzeJobWithGemini(job, safeProfile) : await analyzeJobWithOpenAI(job, safeProfile);
+    return groundJobAnalysis(raw, job, safeProfile, deterministicScore(job, safeProfile).blockers);
   } catch {
     return undefined;
   }

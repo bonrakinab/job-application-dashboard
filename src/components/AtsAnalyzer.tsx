@@ -227,6 +227,7 @@ export function AtsAnalyzer() {
 
       {reportError ? <div className="blocker ats-error" role="alert">{reportError}</div> : null}
 
+      {(result as AtsAnalyzerResult & { extractionCorrections?: number }).extractionCorrections ? <div className="notice">The AI read {(result as AtsAnalyzerResult & { extractionCorrections?: number }).extractionCorrections} item(s) from your résumé that aren’t actually in it (skills, bullets or entries). They were removed before scoring.</div> : null}
       <div className="ats-disclaimer">{result.disclaimer}</div>
       <div className="ats-checker-list">
         {result.checkers.map((checker, index) => <CheckerCard checker={checker} defaultOpen={index === 0} key={checker.id} />)}

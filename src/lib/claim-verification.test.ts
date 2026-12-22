@@ -135,3 +135,11 @@ test('a gap keyword is never legitimized merely because it appears in the JD mat
   assert.equal(verified.resumeSummary, fallback.resumeSummary);
   assert.equal(verified.claimVerification?.status, 'pass');
 });
+
+test('skills and certifications not in the profile are removed from the tailored résumé', () => {
+  const original = { ...pack('I built Python automation for finance reporting.'), skills: ['Python', 'SQL', 'Kubernetes', 'automation'], certifications: ['AWS Certified Solutions Architect'] };
+  const verified = verifyApplicationPackClaims(original, fallback, profile, job, match);
+  assert.deepEqual(verified.skills, ['Python', 'SQL', 'automation']);
+  assert.deepEqual(verified.certifications, []);
+  assert.ok(verified.claimVerification?.warnings?.some((w) => w.includes('Kubernetes')));
+});

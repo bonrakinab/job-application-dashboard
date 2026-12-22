@@ -1,5 +1,6 @@
 import { analyzeJobWithAI, extractPartTimeResumeProfile } from '@/lib/ai';
 import { analyzeUploadedResume } from '@/lib/ats-analyzer';
+import { groundExtractedProfile } from '@/lib/ai-grounding';
 import { extractDocumentFileText, inspectResumeFile } from '@/lib/resume-file-text';
 import { partTimeProfileFromResumeExtraction } from '@/lib/resume-profile-import';
 import { DEFAULT_ATS_LLM_MODEL, isAtsLlmModelId } from '@/lib/ats-models';
@@ -56,7 +57,9 @@ export async function POST(request: Request) {
     const company = value(form, 'company') || 'Target employer';
     const suppliedLocation = value(form, 'location');
     const location = suppliedLocation || 'Anywhere';
-    const imported = partTimeProfileFromResumeExtraction(extraction);
+    // Anything the AI extracted that isn't in the résumé text is removed before scoring.
+    const grounded = groundExtractedProfile(partTimeProfileFromResumeExtraction(extraction), inspection.text);
+    const imported = grounded.profile;
     const profile = {
       ...imported,
       profilePurpose: undefined,
@@ -93,7 +96,7 @@ export async function POST(request: Request) {
       selectedModel,
     });
 
-    return Response.json(result, {
+    return Response.json({ ...result, extractionCorrections: grounded.removed }, {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
