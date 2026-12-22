@@ -2,7 +2,7 @@ import {collapseDuplicateJobs} from '@/lib/job-duplicates';
 import {sendDigest,readJobAlertHistory} from '@/lib/gmail';
 import {isMainCareerJob} from '@/lib/part-time-jobs';
 import {runDiscoveryAndAnalysis} from '@/lib/orchestrator';
-import {isLiveMode,listJobs,logActivity,saveJobValidity} from '@/lib/store';
+import {isLiveMode,listAlertCandidateJobs,listJobs,logActivity,saveJobValidity} from '@/lib/store';
 import {ALERT_WINDOW_HOURS,verifyAlertJob,proofStillFresh,type AlertProof} from '@/lib/job-alert-validation';
 import {alertAlreadySent} from '@/lib/job-alert-history';
 export const runtime='nodejs';
@@ -17,7 +17,9 @@ export async function GET(request:Request){
   const discovery=await runDiscoveryAndAnalysis();
   const cutoff=Date.now()-ALERT_WINDOW_HOURS*3_600_000;
   const recentHint=(v?:string)=>{const t=v?Date.parse(v):NaN;return Number.isFinite(t)&&t>=cutoff&&t<=Date.now()?1:0;};
-  const candidates=collapseDuplicateJobs((await listJobs(1000)).filter(isMainCareerJob).filter(j=>j.match&&['exceptional','strong','reasonable'].includes(j.match.recommendation)&&!j.match.blockers?.length&&!['closed','likely_closed'].includes(j.validityStatus??'unknown'))).jobs
+  const [scored,latest]=await Promise.all([listAlertCandidateJobs(ALERT_WINDOW_HOURS,300),listJobs(1000)]);
+  const pool=[...new Map([...scored,...latest].map(j=>[j.id,j])).values()];
+  const candidates=collapseDuplicateJobs(pool.filter(isMainCareerJob).filter(j=>j.match&&['exceptional','strong','reasonable'].includes(j.match.recommendation)&&!j.match.blockers?.length&&!['closed','likely_closed'].includes(j.validityStatus??'unknown'))).jobs
    .sort((a,b)=>recentHint(b.postedAt)-recentHint(a.postedAt)||(b.match?.overall??0)-(a.match?.overall??0)).slice(0,36);
   const verified:Array<{job:typeof candidates[number];proof:AlertProof}>=[];
   const excluded:Array<{id?:string;reason:string}>=[];
