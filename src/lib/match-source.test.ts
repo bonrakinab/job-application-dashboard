@@ -22,7 +22,7 @@ test('a Claude verdict never needs re-scoring, even for another profile', () => 
   assert.equal(jobMatchNeedsRefresh({ model: 'stale:profile-saved', profileId: 'default' } as any, 'default'), true);
 });
 
-test('Claude-verified jobs rank first and are not dropped by rough-score thresholds', async () => {
+test('Every Claude-emailed job ranks first and stays visible, even a stretch with blockers', async () => {
   const { rankRecommendedJobs } = await import('./recommendations');
   const profile = { name: 'A', targetTitles: ['Software Engineer'], preferredLocations: ['Ontario'], skills: ['Python'] } as any;
   const base = { source: 'test', sourceKey: 't', url: 'https://x', location: 'Toronto, ON', description: 'Python role', validityStatus: 'active' };
@@ -33,5 +33,5 @@ test('Claude-verified jobs rank first and are not dropped by rough-score thresho
     { ...base, id: 'claude-skip', externalId: 's', title: 'Ward Clerk', company: 'C', match: m(40, 'claude-job-alert-v1', 'skip') },
   ] as any;
   const ranked = rankRecommendedJobs(jobs, profile).map((item) => item.job.id);
-  assert.deepEqual(ranked, ['claude', 'rough']);
+  assert.deepEqual(ranked, ['claude', 'claude-skip', 'rough']);
 });

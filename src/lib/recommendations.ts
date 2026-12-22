@@ -101,11 +101,10 @@ export function rankRecommendedJobs(jobs: JobWithMatch[], profile: CandidateProf
       reposted: duplicateMeta?.reposted ?? false,
     };
   })
-    .filter((item) => item.match.blockers.length === 0
-      && !['closed','likely_closed'].includes(item.job.validityStatus ?? 'unknown')
+    // Every job the Claude alert emailed stays visible (its blockers are shown on the job), unless the posting closed.
+    .filter((item) => !['closed','likely_closed'].includes(item.job.validityStatus ?? 'unknown')
       && (isClaudeVerdict(item.match)
-        ? item.match.recommendation !== 'skip'
-        : item.family !== 'Other' && (item.highlySuitable || item.match.recommendation === 'reasonable')))
+        || (item.match.blockers.length === 0 && item.family !== 'Other' && (item.highlySuitable || item.match.recommendation === 'reasonable'))))
     // Claude-verified jobs (the primary alert source) come first.
     .sort((a, b) => Number(isClaudeVerdict(b.match)) - Number(isClaudeVerdict(a.match)) || b.priority - a.priority || b.match.overall - a.match.overall);
 }
